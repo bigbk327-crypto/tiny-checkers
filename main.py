@@ -10,10 +10,12 @@ for s in range(32):
    S[s][d]=r1*4+(f1>>1)
    r2,f2=r1+dr,f1+df
    if 0<=r2<8 and 0<=f2<8:J[s][d]=r2*4+(f2>>1)
-MP=(6,9,9,6,1,3,3,1,3,5,5,3,5,9,9,5,9,13,13,9,15,19,19,15,25,29,29,25,0,0,0,0)
-KP=(-4,-2,-2,-4,-2,2,2,-2,-2,4,4,-2,-1,5,5,-1,-1,5,5,-1,-2,4,4,-2,-2,2,2,-2,-4,-2,-2,-4)
+MP=tuple(ord(c)-40 for c in '.11.)++)+--+-11-15517;;7AEEA((((')
+KP=tuple(ord(c)-50 for c in '.00.044006601771177106600440.00.')
 def dirs(p):
  return (0,1,2,3) if p&3==2 else ((0,1) if p<5 else (2,3))
+def cr(p,t,c):
+ return p&3==1 and (t>=28 if c==0 else t<4)
 def jumps(b,s,p,path,cap,out):
  c=p>>2;anyj=False
  for d in dirs(p):
@@ -22,7 +24,7 @@ def jumps(b,s,p,path,cap,out):
   m=S[s][d];mp=b[m]
   if not mp or mp>>2==c:continue
   anyj=True;b[m]=0;path.append(l);cap.append(m)
-  if p&3==1 and (l>=28 if c==0 else l<4):out.append((tuple(path),tuple(cap),True))
+  if cr(p,l,c):out.append((tuple(path),tuple(cap),True))
   else:jumps(b,l,p,path,cap,out)
   cap.pop();path.pop();b[m]=mp
  if not anyj and cap:out.append((tuple(path),tuple(cap),False))
@@ -38,38 +40,40 @@ def legal(b,side):
   if p and p>>2==side:
    for d in dirs(p):
     t=S[s][d]
-    if t>=0 and not b[t]:out.append(((s,t),(),p&3==1 and (t>=28 if side==0 else t<4)))
+    if t>=0 and not b[t]:out.append(((s,t),(),cr(p,t,side)))
  return out
 def apply(b,m):
- path,cap,cr=m;p=b[path[0]];b[path[0]]=0
+ path,cap,crn=m;p=b[path[0]];b[path[0]]=0
  for s in cap:b[s]=0
- if cr:p+=1
+ if crn:p+=1
  b[path[-1]]=p
  return 0 if cap else 1
 def ev(b):
- sc=0
+ sc=0;mb=0
  for s in range(32):
   p=b[s]
   if p==1:sc+=100+MP[s]
   elif p==2:sc+=300+KP[s]
   elif p==5:sc-=100+MP[31-s]
   elif p==6:sc-=300+KP[31-s]
- return sc
-TT={};ND=[0];CAP=[16000]
+  if p:
+   for d in dirs(p):
+    u=S[s][d]
+    if u>=0 and not b[u]:mb+=1 if p<5 else -1
+ return sc+3*mb
+TT={};ND=[0];CAP=[0]
 class Stop(Exception):pass
 def order(b,ms,tm):
- def k(m):
-  g=sum(3000 if b[s]&3==2 else 1000 for s in m[1])+(50000 if m[2] else 0)+(10**6 if m==tm else 0)
-  return -g
- return sorted(ms,key=k)
+ return sorted(ms,key=lambda m:-((10**6 if m==tm else 0)+(50000 if m[2] else 0)+sum(3000 if b[s]&3==2 else 1000 for s in m[1])))
 def qs(b,side,q,a,be,qd):
  ND[0]+=1
  if ND[0]>CAP[0]:raise Stop
  if q>=40:return 0
  ms=legal(b,side)
  if not ms:return -100000
+ e=ev(b) if side==0 else -ev(b)
  if ms[0][1]:
-  if qd<=0:return ev(b) if side==0 else -ev(b)
+  if qd<=0:return e
   best=-10**7
   for m in order(b,ms,None):
    c=b[:];apply(c,m)
@@ -78,7 +82,7 @@ def qs(b,side,q,a,be,qd):
    if v>a:a=v
    if a>=be:break
   return best
- return ev(b) if side==0 else -ev(b)
+ return e
 def search(b,side,q,dep,a,be,ply):
  if q>=40:return 0
  if dep<=0:return qs(b,side,q,a,be,14)
@@ -109,7 +113,7 @@ def choose(pos):
  ms=legal(b,side)
  if len(ms)==1:m=ms[0]
  else:
-  CAP[0]=4500 if q>=32 else 7000 if q>=24 else 10000
+  CAP[0]=5000 if q>=32 else 8000 if q>=24 else 12000 if q>=16 else 16000
   ND[0]=0;best=ms[0];dep=2
   while dep<=22:
    try:
@@ -125,7 +129,7 @@ def choose(pos):
    if ND[0]>CAP[0]:break
    dep+=1
   m=best
- return ''.join('abcdefgh'[(s&3)*2+((s>>2)&1)]+str((s>>2)+1) for s in m[0])
+ return ''.join('abcdefgh'[(s&3)*2+(s>>2&1)]+str(s//4+1) for s in m[0])
 def post(path,body):
  req=U.Request(os.environ['MAKEFUN_ENV_URL']+path,data=json.dumps(body).encode(),headers={'content-type':'application/json'})
  with U.urlopen(req) as r:return json.load(r)
